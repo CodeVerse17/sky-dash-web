@@ -1,0 +1,86 @@
+<!doctype html>
+ctx.fillText('Tap START', canvas.width/2-60, canvas.height/2);
+}
+}
+
+
+function step(ts){
+if(!playing){ draw(); return; }
+t = ts;
+const elapsed = ts - startTs;
+if (elapsed - lastSpawn > 600){ spawn(); lastSpawn = elapsed; }
+
+
+// move obstacles
+obstacles.forEach(o=>{ o.y += o.vy; });
+obstacles = obstacles.filter(o=>o.y < canvas.height+o.r);
+
+
+// score increases with time
+score += 0.2 + Math.min(2, elapsed/15000);
+
+
+// collisions
+for(const o of obstacles){
+const dx=o.x-player.x, dy=o.y-player.y, d=Math.hypot(dx,dy);
+if(d < o.r + player.r){
+gameOver(); return;
+}
+}
+
+
+// win by time
+if (elapsed >= duration){ gameOver(true); return; }
+
+
+draw();
+requestAnimationFrame(step);
+}
+
+
+function gameOver(win=false){
+playing=false; best = Math.max(best, Math.floor(score));
+const energySpent=1; energy = Math.max(0, energy-1); uiEnergy.textContent=energy;
+
+
+const payload = {score: Math.floor(score), energy_spent: energySpent};
+if(tg){ tg.sendData(JSON.stringify(payload)); }
+
+
+// local coins visual (server tomoni ham beriladi)
+const reward = Math.max(1, Math.floor(score/5));
+coins += reward; uiCoins.textContent=coins;
+}
+
+
+// controls
+let sx=0, sy=0;
+function onDown(e){ sx = (e.touches?e.touches[0].clientX:e.clientX); sy=(e.touches?e.touches[0].clientY:e.clientY); }
+function onMove(e){ if(!playing) return; const x=(e.touches?e.touches[0].clientX:e.clientX); const y=(e.touches?e.touches[0].clientY:e.clientY); player.x=x; player.y=y; }
+canvas.addEventListener('mousedown', onDown); canvas.addEventListener('mousemove', onMove);
+canvas.addEventListener('touchstart', onDown, {passive:true}); canvas.addEventListener('touchmove', onMove, {passive:true});
+
+
+// UI buttons
+document.getElementById('play').onclick = ()=>{
+if(energy<=0){ alert('Energiya tugagan. Keyinroq urinib ko‘ring yoki do‘kondan to‘ldiring.'); return; }
+reset(); requestAnimationFrame(step);
+};
+document.getElementById('ad').onclick = ()=>{
+// Demo: 10 soniyalik soxta reklamani kutish
+if(window.__adCooldown && Date.now() < window.__adCooldown){
+const left = Math.ceil((window.__adCooldown-Date.now())/1000);
+alert('Reklama tayyor emas. '+left+'s kuting'); return;
+}
+alert('10 soniya reklama… (demo)');
+setTimeout(()=>{
+coins += 50; uiCoins.textContent=coins; window.__adCooldown = Date.now()+60_000; // 1 daqiqa cooldown
+alert('+50 coin olindi!');
+}, 10000);
+};
+
+
+draw();
+</script>
+</body>
+</html>
